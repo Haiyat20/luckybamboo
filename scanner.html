@@ -1,0 +1,939 @@
+<!doctype html>
+<html lang="bn">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>এনআইডি ও জন্ম নিবন্ধন স্ক্যানার</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet" />
+    <style>
+      :root{
+        --bg:#edf2ef; --surface:#ffffff; --surface2:#f4f8f5; --ink:#14231b; --muted:#5b6f63;
+        --line:#d7e2da; --green:#0b6b3a; --green-dark:#084f2b; --green-tint:#e2f1e7;
+        --red:#c8102e; --amber:#9a6700; --amber-tint:#fdf3d7; --danger:#b3261e;
+        --shadow:0 10px 30px rgba(10,60,35,.10);
+        color-scheme:light dark;
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#0d1511; --surface:#16211a; --surface2:#1b2920; --ink:#e8f2eb; --muted:#a7bcae;
+          --line:#2b3d31; --green:#3cb371; --green-dark:#2c8a57; --green-tint:#1d3325;
+          --red:#ff6b81; --amber:#e3b341; --amber-tint:#332a12; --danger:#ff8a80;
+          --shadow:0 10px 30px rgba(0,0,0,.35);
+        }
+      }
+      *{box-sizing:border-box}
+      html{-webkit-text-size-adjust:100%}
+      body{
+        margin:0; background:var(--bg); color:var(--ink);
+        font-family:"Hind Siliguri",system-ui,-apple-system,"Segoe UI",sans-serif;
+        padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+      }
+      button,input{font:inherit}
+      button{min-height:40px;cursor:pointer}
+      .wrap{max-width:1060px;margin:0 auto;padding:20px 16px 64px}
+
+      /* ---------- intro / upload ---------- */
+      .intro h1{font-size:clamp(26px,5vw,38px);line-height:1.25;margin:6px 0 8px;font-weight:700}
+      .intro h1 .accent{color:var(--green)}
+      .intro p{margin:0 0 18px;color:var(--muted);font-size:17px;line-height:1.6;max-width:44em}
+      .dropzone{
+        background:var(--surface);border:2px dashed var(--green);border-radius:20px;
+        padding:30px 20px 24px;text-align:center;box-shadow:var(--shadow);
+        transition:background .15s,border-color .15s;
+      }
+      .dropzone.drag{background:var(--green-tint)}
+      .scan-art{width:92px;height:70px;margin:0 auto 12px;color:var(--green)}
+      .dropzone h2{margin:0 0 6px;font-size:21px;font-weight:600}
+      .dropzone p{margin:0 auto 18px;color:var(--muted);line-height:1.55;max-width:34em}
+      .upload-btns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+      .btn{
+        display:inline-flex;align-items:center;gap:8px;border-radius:12px;border:1px solid var(--line);
+        background:var(--surface);color:var(--ink);padding:10px 18px;font-weight:600;font-size:16px;
+        min-height:48px;text-decoration:none;
+      }
+      .btn svg{width:20px;height:20px;flex:none}
+      .btn-primary{background:var(--green);border-color:var(--green);color:#fff}
+      @media (prefers-color-scheme: dark){.btn-primary{color:#07130c}}
+      .btn-primary:active{background:var(--green-dark)}
+      .btn:active{transform:translateY(1px)}
+      .privacy{margin:16px auto 0;font-size:14px;color:var(--muted);text-align:center;max-width:30em}
+      .privacy svg{width:16px;height:16px;color:var(--green);vertical-align:-3px;margin-right:5px}
+
+      .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:18px 0 6px}
+      .step{background:var(--surface2);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+      .step b{display:flex;align-items:center;gap:8px;font-size:16px;margin-bottom:4px}
+      .step .n{
+        width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;flex:none;
+        display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;
+      }
+      @media (prefers-color-scheme: dark){.step .n{color:#07130c}}
+      .step p{margin:0;color:var(--muted);font-size:14.5px;line-height:1.55}
+      @media (max-width:640px){.steps{grid-template-columns:1fr}}
+
+      .tips{margin:14px 2px 0;color:var(--muted);font-size:14.5px;line-height:1.6}
+      .tips b{color:var(--ink)}
+
+      /* ---------- toolbar ---------- */
+      .toolbar{
+        display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:26px 0 14px;
+      }
+      .toolbar.show{display:flex}
+      .toolbar .count{font-weight:700;font-size:19px;margin-right:auto}
+      .tool-btn{
+        border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;
+        padding:8px 14px;font-weight:600;font-size:15px;min-height:42px;
+        display:inline-flex;align-items:center;gap:7px;
+      }
+      .tool-btn svg{width:17px;height:17px}
+      .tool-btn.danger{color:var(--danger)}
+      .tool-btn.confirm{background:var(--danger);border-color:var(--danger);color:#fff}
+
+      /* ---------- person cards ---------- */
+      .cards{display:grid;gap:18px}
+      .card{background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+      .card-head{display:flex;gap:14px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);background:var(--surface2);flex-wrap:wrap}
+      .thumb{width:84px;height:56px;border-radius:10px;object-fit:cover;border:1px solid var(--line);background:var(--surface);flex:none}
+      .thumb-empty{display:flex;align-items:center;justify-content:center;color:var(--muted)}
+      .thumb-empty svg{width:30px;height:30px}
+      .card-title{min-width:0;flex:1 1 150px}
+      @media (max-width:680px){
+        .thumb{width:64px;height:44px}
+        .head-actions{width:100%}
+        .head-actions .mini-btn{flex:1;justify-content:center}
+      }
+      .card-title .who{font-weight:700;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
+      .card-title .file{color:var(--muted);font-size:13px;overflow-wrap:anywhere}
+      .badge{
+        display:inline-block;font-size:13px;font-weight:600;padding:2px 10px;border-radius:999px;
+        background:var(--green-tint);color:var(--green);margin-top:3px;
+      }
+      .badge.unknown{background:var(--amber-tint);color:var(--amber)}
+      .head-actions{display:flex;gap:8px;flex-wrap:wrap}
+      .mini-btn{
+        border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:10px;
+        padding:7px 12px;font-weight:600;font-size:14.5px;min-height:40px;
+        display:inline-flex;align-items:center;gap:6px;
+      }
+      .mini-btn svg{width:16px;height:16px}
+      .mini-btn.copy-all{background:var(--green);border-color:var(--green);color:#fff}
+      @media (prefers-color-scheme: dark){.mini-btn.copy-all{color:#07130c}}
+      .mini-btn.danger{color:var(--danger)}
+
+      .status{padding:12px 16px 0;display:none}
+      .status.show{display:block}
+      .status .msg{font-size:15px;color:var(--muted);margin-bottom:8px}
+      .status .msg.err{color:var(--danger)}
+      .bar{height:8px;border-radius:99px;background:var(--green-tint);overflow:hidden}
+      .bar i{display:block;height:100%;width:0;background:var(--green);border-radius:99px;transition:width .25s}
+
+      .fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;padding:16px}
+      @media (max-width:680px){.fields{grid-template-columns:minmax(0,1fr)}}
+      .field{min-width:0}
+      .field label{display:block;font-size:14.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
+      .field-row{display:flex;gap:8px}
+      .field input{
+        flex:1;min-width:0;height:48px;border:1px solid var(--line);border-radius:11px;
+        background:var(--surface);color:var(--ink);padding:0 13px;font-size:16.5px;
+      }
+      .field input:focus{outline:2px solid var(--green);outline-offset:1px;border-color:var(--green)}
+      .field input.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;letter-spacing:.04em;font-size:16px}
+      .field input.empty{border-style:dashed}
+      .copy-btn{
+        flex:none;width:74px;border-radius:11px;border:1px solid var(--green);
+        background:var(--green-tint);color:var(--green);font-weight:700;font-size:15px;min-height:48px;
+        display:inline-flex;align-items:center;justify-content:center;gap:5px;
+      }
+      .copy-btn svg{width:16px;height:16px}
+      .copy-btn.done{background:var(--green);color:#fff}
+      @media (prefers-color-scheme: dark){.copy-btn.done{color:#07130c}}
+      .translit{
+        margin-top:6px;border:none;background:none;color:var(--green);font-size:14px;font-weight:600;
+        padding:6px 2px;min-height:36px;display:inline-flex;align-items:center;gap:5px;
+      }
+      .translit svg{width:15px;height:15px}
+
+      details.raw{border-top:1px solid var(--line);padding:4px 16px 12px}
+      details.raw summary{cursor:pointer;font-weight:600;color:var(--muted);padding:10px 0 4px;min-height:40px}
+      details.raw pre{
+        white-space:pre-wrap;overflow-wrap:anywhere;background:var(--surface2);border:1px solid var(--line);
+        border-radius:11px;padding:12px 14px;font-family:inherit;font-size:14.5px;line-height:1.6;margin:8px 0;
+        max-height:260px;overflow:auto;
+      }
+
+      .empty-note{display:none;text-align:center;color:var(--muted);padding:8px 0 0;font-size:15px}
+      .manual-row{text-align:center;margin-top:18px}
+
+      .toast{
+        position:fixed;left:50%;transform:translate(-50%,20px);z-index:50;
+        bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+        background:var(--green-dark);color:#fff;font-weight:600;font-size:16px;
+        padding:12px 22px;border-radius:999px;box-shadow:var(--shadow);
+        opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:92vw;text-align:center;
+      }
+      .toast.show{opacity:1;transform:translate(-50%,0)}
+      @media (prefers-reduced-motion: reduce){*{transition:none!important}}
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="intro">
+        <h1>ছবি থেকে <span class="accent">তথ্য সাজিয়ে</span> নিন</h1>
+        <p>এনআইডি কার্ড বা জন্ম নিবন্ধনের ছবি দিন — একসাথে ৫–৬টা বা তারও বেশি। নাম, ইংরেজি নাম, জন্ম তারিখ, নম্বর, পিতা ও মাতার নাম (বাংলা ও ইংরেজি) আলাদা আলাদা ঘরে সাজানো হবে, প্রতিটির পাশে কপি বোতামসহ।</p>
+      </section>
+
+      <section class="dropzone" id="dropzone" aria-label="ছবি আপলোড">
+        <svg class="scan-art" viewBox="0 0 92 70" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 22V10a4 4 0 0 1 4-4h12M70 6h12a4 4 0 0 1 4 4v12M86 48v12a4 4 0 0 1-4 4H70M22 64H10a4 4 0 0 1-4-4V48"/>
+          <rect x="22" y="18" width="48" height="34" rx="4"/>
+          <circle cx="34" cy="31" r="5"/>
+          <path d="M27 46c2-4 12-4 14 0M47 27h16M47 35h16M47 43h10"/>
+          <path d="M14 35h64" stroke="#c8102e"/>
+        </svg>
+        <h2>এখানে ছবি টেনে এনে ছাড়ুন</h2>
+        <p>অথবা নিচের বোতাম থেকে ছবি বেছে নিন। একবারে অনেকগুলো ছবি দেওয়া যাবে — প্রতিটি ছবির তথ্য আলাদা কার্ডে আসবে।</p>
+        <div class="upload-btns">
+          <button type="button" class="btn btn-primary" id="pickBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+            ছবি বেছে নিন
+          </button>
+          <button type="button" class="btn" id="cameraBtn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            ক্যামেরায় ছবি তুলুন
+          </button>
+        </div>
+        <p class="privacy">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+          ছবি আপনার এই ডিভাইসেই স্ক্যান হয় — কোথাও আপলোড হয় না।
+        </p>
+        <input type="file" id="fileInput" accept="image/*" multiple hidden />
+        <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+      </section>
+
+      <div class="steps">
+        <div class="step"><b><span class="n">১</span>ছবি দিন</b><p>এনআইডি বা জন্ম নিবন্ধনের স্পষ্ট ছবি একসাথে অনেকগুলো দিতে পারবেন।</p></div>
+        <div class="step"><b><span class="n">২</span>স্ক্যান হবে</b><p>নাম, জন্ম তারিখ, নম্বর, পিতা-মাতার নাম আলাদা ঘরে সাজানো হবে। ইংরেজি নাম না থাকলে বাংলা থেকে ইংরেজিতে লিখে দেওয়া হবে।</p></div>
+        <div class="step"><b><span class="n">৩</span>কপি করুন</b><p>প্রতিটি ঘরের পাশের “কপি” বোতামে চাপ দিলেই সেই তথ্যটা কপি হয়ে যাবে। ভুল থাকলে ঘরে লিখে ঠিকও করা যাবে।</p></div>
+      </div>
+
+      <p class="tips"><b>ভালো ফল পেতে:</b> কার্ডটা সোজা রেখে, ভালো আলোতে, পুরো কার্ড ফ্রেমে রেখে ছবি তুলুন। ঝাপসা ছবিতে কিছু তথ্য ভুল পড়তে পারে — কপি করার আগে একবার মিলিয়ে নিন।</p>
+
+      <div class="toolbar" id="toolbar">
+        <span class="count" id="countLabel"></span>
+        <button type="button" class="tool-btn" id="copyAllBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          সব তথ্য কপি
+        </button>
+        <button type="button" class="tool-btn" id="txtBtn">TXT ডাউনলোড</button>
+        <button type="button" class="tool-btn" id="csvBtn">CSV ডাউনলোড</button>
+        <button type="button" class="tool-btn danger" id="clearBtn">সব মুছুন</button>
+      </div>
+
+      <div class="cards" id="cards"></div>
+
+      <div class="manual-row">
+        <button type="button" class="btn" id="manualBtn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+          ছবি ছাড়া হাতে তথ্য যোগ করুন
+        </button>
+      </div>
+    </main>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" integrity="sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F" crossorigin="anonymous"></script>
+    <script>
+      "use strict";
+
+      var FIELDS = [
+        { key: "nameBn",   label: "নাম (বাংলা)",                    placeholder: "যেমন: মোঃ রহিম উদ্দিন" },
+        { key: "nameEn",   label: "Name (English)",                  placeholder: "e.g. MD RAHIM UDDIN", from: "nameBn" },
+        { key: "dob",      label: "জন্ম তারিখ / সাল",               placeholder: "DD/MM/YYYY", mono: true },
+        { key: "idNo",     label: "এনআইডি / জন্ম নিবন্ধন নম্বর",    placeholder: "নম্বরটি এখানে আসবে", mono: true },
+        { key: "fatherBn", label: "পিতার নাম (বাংলা)",              placeholder: "পিতার নাম বাংলায়" },
+        { key: "fatherEn", label: "Father's Name (English)",         placeholder: "Father's name in English", from: "fatherBn" },
+        { key: "motherBn", label: "মাতার নাম (বাংলা)",              placeholder: "মাতার নাম বাংলায়" },
+        { key: "motherEn", label: "Mother's Name (English)",         placeholder: "Mother's name in English", from: "motherBn" }
+      ];
+      var BN_DIGITS = "০১২৩৪৫৬৭৮৯";
+
+      var entries = [];
+      var nextId = 1;
+      var ocrQueue = [];
+      var ocrBusy = false;
+      var workerPromise = null;
+
+      var cardsEl = document.getElementById("cards");
+      var toolbarEl = document.getElementById("toolbar");
+      var countEl = document.getElementById("countLabel");
+      var toastEl = document.getElementById("toast");
+      var toastTimer = null;
+
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+          return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+        });
+      }
+      function bnToEnDigits(s) {
+        return String(s).replace(/[০-৯]/g, function (d) { return String(BN_DIGITS.indexOf(d)); });
+      }
+      function toBnNum(n) {
+        return String(n).replace(/\d/g, function (d) { return BN_DIGITS[Number(d)]; });
+      }
+      function toast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.remove("show"); }, 2200);
+      }
+      function copyText(text, doneMsg) {
+        function fallback() {
+          var ta = document.createElement("textarea");
+          ta.value = text;
+          ta.style.position = "fixed"; ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand("copy"); toast(doneMsg); }
+          catch (e) { toast("কপি করা যায়নি — লেখাটা চেপে ধরে কপি করুন"); }
+          document.body.removeChild(ta);
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { toast(doneMsg); }, fallback);
+        } else { fallback(); }
+      }
+
+      /* ================= Bengali -> English transliteration ================= */
+      var NAME_DICT = {
+        "মোঃ":"MD","মো:":"MD","মো":"MD","মোহাম্মদ":"MOHAMMAD","মুহাম্মদ":"MUHAMMAD","মোহাম্মাদ":"MOHAMMAD",
+        "মোছাঃ":"MST","মোসাঃ":"MST","মোছাম্মৎ":"MOSAMMAT","মোসাম্মৎ":"MOSAMMAT","নাজমুল":"NAZMUL","কৃষ্ণ":"KRISHNA",
+        "আব্দুল":"ABDUL","আবদুল":"ABDUL","আব্দুর":"ABDUR","আবদুর":"ABDUR","আব্দুস":"ABDUS","আব্দুল্লাহ":"ABDULLAH",
+        "রহিম":"RAHIM","করিম":"KARIM","রহমান":"RAHMAN","আহমেদ":"AHMED","আহম্মদ":"AHMED","হোসেন":"HOSSAIN",
+        "হোসাইন":"HOSSAIN","ইসলাম":"ISLAM","উদ্দিন":"UDDIN","উদ্দীন":"UDDIN","আলী":"ALI","আলি":"ALI",
+        "খান":"KHAN","চৌধুরী":"CHOWDHURY","সরকার":"SARKER","শেখ":"SHEIKH","মিয়া":"MIA","মিঞা":"MIA",
+        "আক্তার":"AKTER","আখতার":"AKTER","খাতুন":"KHATUN","বেগম":"BEGUM","ফাতেমা":"FATEMA","ফাতিমা":"FATEMA",
+        "আয়েশা":"AYESHA","আইশা":"AYESHA","মরিয়ম":"MARIAM","মারিয়াম":"MARIAM","নাসরিন":"NASRIN","নাসরীন":"NASRIN",
+        "শারমিন":"SHARMIN","রুমা":"RUMA","সুমা":"SUMA","রিনা":"RINA","মিনা":"MINA","লিপি":"LIPI","শিল্পী":"SHILPI",
+        "হাসান":"HASAN","হাসিনা":"HASINA","কামাল":"KAMAL","জামাল":"JAMAL","সালাম":"SALAM","আজিজ":"AZIZ",
+        "আজিজুল":"AZIZUL","নজরুল":"NAZRUL","ফজলুল":"FAZLUL","সিরাজুল":"SIRAJUL","আমিনুল":"AMINUL","রফিকুল":"RAFIKUL",
+        "শফিকুল":"SHAFIKUL","আনোয়ার":"ANOWAR","আনোয়ারুল":"ANOWARUL","মাহমুদ":"MAHMUD","মাহমুদুল":"MAHMUDUL",
+        "ইকবাল":"IQBAL","জাহাঙ্গীর":"JAHANGIR","আলম":"ALAM","আলমগীর":"ALAMGIR","নূর":"NUR","নুর":"NUR",
+        "নূরুল":"NURUL","নুরুল":"NURUL","সাইফুল":"SAIFUL","আরিফুল":"ARIFUL","তরিকুল":"TARIKUL","মিজানুর":"MIZANUR",
+        "হাবিবুর":"HABIBUR","মজিবুর":"MAJIBUR","আতাউর":"ATAUR","লুৎফর":"LUTFAR","আকবর":"AKBAR","আসগর":"ASGAR",
+        "ইউসুফ":"YUSUF","ইব্রাহিম":"IBRAHIM","ইসমাইল":"ISMAIL","সোলায়মান":"SOLAIMAN","সুলাইমান":"SULAIMAN",
+        "দেলোয়ার":"DELOWAR","মনোয়ার":"MONOWAR","সানোয়ার":"SANOWAR","খোরশেদ":"KHORSHED","মোশাররফ":"MOSHARRAF",
+        "মোস্তফা":"MOSTOFA","মুস্তফা":"MOSTOFA","গোলাম":"GOLAM","গোলাম মোস্তফা":"GOLAM MOSTOFA",
+        "বাবুল":"BABUL","রবিউল":"ROBIUL","শহিদুল":"SHAHIDUL","শহীদুল":"SHAHIDUL","ওয়াহিদুল":"WAHIDUL",
+        "জয়নাল":"JOYNAL","জয়নুল":"JOYNUL","আবুল":"ABUL","আবু":"ABU","বকর":"BAKAR","সিদ্দিক":"SIDDIQUE",
+        "সিদ্দিকী":"SIDDIQUI","ফারুক":"FARUK","ফারুকী":"FARUKI","ওমর":"OMAR","উমর":"OMAR","ওসমান":"OSMAN",
+        "হারুন":"HARUN","হারুনুর":"HARUNUR","মামুন":"MAMUN","মামুনুর":"MAMUNUR","শাহিন":"SHAHIN","শাহীন":"SHAHIN",
+        "রাজু":"RAJU","সাজু":"SAJU","টিটু":"TITU","মিঠু":"MITHU","লিটন":"LITON","রিপন":"RIPON","সুমন":"SUMON",
+        "রতন":"RATAN","স্বপন":"SWAPON","তপন":"TAPAN","অরুণ":"ARUN","বরুণ":"BARUN","কিরণ":"KIRON",
+        "প্রদীপ":"PRADIP","দীপক":"DIPAK","রাজেশ":"RAJESH","রমেশ":"RAMESH","সুরেশ":"SURESH","নরেশ":"NARESH",
+        "কুমার":"KUMAR","চন্দ্র":"CHANDRA","দাস":"DAS","রায়":"ROY","পাল":"PAL","সাহা":"SAHA","ঘোষ":"GHOSH",
+        "বিশ্বাস":"BISWAS","মণ্ডল":"MONDOL","মন্ডল":"MONDOL","হালদার":"HALDER","সিকদার":"SIKDAR","তালুকদার":"TALUKDAR",
+        "মজুমদার":"MAJUMDER","ভূঁইয়া":"BHUIYAN","ভূইয়া":"BHUIYAN","পাটোয়ারী":"PATWARY","হাওলাদার":"HOWLADER",
+        "মোল্লা":"MOLLA","মুন্সী":"MUNSHI","কাজী":"KAZI","ক্বাজী":"KAZI","মুফতি":"MUFTI","হাজী":"HAZI",
+        "রোজিনা":"ROZINA","সেলিনা":"SELINA","হেলেনা":"HELENA","রেহানা":"REHANA","শাহানা":"SHAHANA","ফারহানা":"FARHANA",
+        "সুলতানা":"SULTANA","রাজিয়া":"RAZIA","নাজমা":"NAZMA","সালমা":"SALMA","আসমা":"ASMA","হোসনে":"HOSNE",
+        "আরা":"ARA","জাহান":"JAHAN","নাহার":"NAHAR","বানু":"BANU","নেছা":"NESA","নেসা":"NESA","উম্মে":"UMME",
+        "কুলসুম":"KULSUM","জোহরা":"JOHRA","জহুরা":"JOHURA","আমেনা":"AMENA","আমিনা":"AMINA","সাকিনা":"SAKINA",
+        "রোকেয়া":"ROKEYA","রাবেয়া":"RABEYA","হাফিজা":"HAFIZA","লতিফা":"LATIFA","শরিফা":"SHARIFA",
+        "তাসলিমা":"TASLIMA","নাসিমা":"NASIMA","শামীমা":"SHAMIMA","রহিমা":"RAHIMA","করিমা":"KARIMA",
+        "হালিমা":"HALIMA","সালেহা":"SALEHA","জুলেখা":"JULEKHA","মাজেদা":"MAJEDA","আবেদা":"ABEDA",
+        "খাদিজা":"KHADIJA","হাজেরা":"HAJERA","মনোয়ারা":"MONOWARA","আনোয়ারা":"ANOWARA","দিলারা":"DILARA",
+        "শিরিন":"SHIRIN","শিরীন":"SHIRIN","পারভীন":"PARVIN","পারভিন":"PARVIN","ইয়াসমিন":"YASMIN",
+        "জেসমিন":"JESMIN","তানিয়া":"TANIA","সানিয়া":"SANIA","মারিয়া":"MARIA","সাদিয়া":"SADIA","নাদিয়া":"NADIA",
+        "ফারিয়া":"FARIA","লামিয়া":"LAMIA","সামিয়া":"SAMIA","রাফিয়া":"RAFIA","আফিয়া":"AFIA",
+        "তানজিলা":"TANJILA","শাকিলা":"SHAKILA","নাজনীন":"NAZNIN","নাজনিন":"NAZNIN","ফেরদৌস":"FERDOUS",
+        "ফেরদৌসী":"FERDOUSI","জান্নাত":"JANNAT","জান্নাতুল":"JANNATUL","তাহমিনা":"TAHMINA","শাহরিয়ার":"SHAHRIAR",
+        "আরিফ":"ARIF","শরিফ":"SHARIF","শরীফ":"SHARIF","লতিফ":"LATIF","হানিফ":"HANIF","মনির":"MONIR",
+        "মুনির":"MUNIR","কবির":"KABIR","জাকির":"JAKIR","সাকিব":"SAKIB","রাকিব":"RAKIB","নাকিব":"NAKIB",
+        "তানভীর":"TANVIR","তানভির":"TANVIR","আসিফ":"ASIF","আরমান":"ARMAN","ইমরান":"IMRAN","কামরান":"KAMRAN",
+        "সোহেল":"SOHEL","রাসেল":"RUSEL","রুবেল":"RUBEL","জুয়েল":"JEWEL","পাভেল":"PAVEL","নাহিদ":"NAHID",
+        "ফাহিম":"FAHIM","রাহিম":"RAHIM","সিয়াম":"SIAM","রিয়াদ":"RIAD","জিয়াদ":"ZIAD","ফুয়াদ":"FUAD",
+        "মাহিন":"MAHIN","তাহিন":"TAHIN","শাহরিয়ার":"SHAHRIAR","আব্দুল্লাহিল":"ABDULLAHIL","হায়াত":"HAYAT",
+        "হায়াতুল":"HAYATUL","জীবন":"JIBON","মরণ":"MARAN","আকাশ":"AKASH","বাতাস":"BATAS","সাগর":"SAGAR",
+        "নদী":"NADI","ফুল":"FUL","গোলাপ":"GOLAP","শাপলা":"SHAPLA","চাঁদ":"CHAND","সূর্য":"SURJO",
+        "আলো":"ALO","আশা":"ASHA","ভালোবাসা":"VALOBASA","সুখ":"SUKH","শান্তি":"SHANTI","মুক্তি":"MUKTI"
+      };
+      var VOWELS = {"অ":"A","আ":"A","ই":"I","ঈ":"I","উ":"U","ঊ":"U","ঋ":"RI","এ":"E","ঐ":"OI","ও":"O","ঔ":"OU"};
+      var CONS = {"ক":"K","খ":"KH","গ":"G","ঘ":"GH","ঙ":"NG","চ":"CH","ছ":"CHH","জ":"J","ঝ":"JH","ঞ":"N",
+        "ট":"T","ঠ":"TH","ড":"D","ঢ":"DH","ণ":"N","ত":"T","থ":"TH","দ":"D","ধ":"DH","ন":"N",
+        "প":"P","ফ":"F","ব":"B","ভ":"BH","ম":"M","য":"J","র":"R","ল":"L","শ":"SH","ষ":"SH","স":"S","হ":"H","ৎ":"T"};
+      var MATRAS = {"া":"A","ি":"I","ী":"I","ু":"U","ূ":"U","ৃ":"RI","ে":"E","ৈ":"OI","ো":"O","ৌ":"OU"};
+
+      function translitWord(word) {
+        var clean = word.replace(/[।,;]+$/g, "");
+        if (NAME_DICT[clean]) return NAME_DICT[clean];
+        if (NAME_DICT[clean.replace(/ঃ/g, "")]) return NAME_DICT[clean.replace(/ঃ/g, "")];
+        var chars = Array.from(clean);
+        var out = "";
+        for (var i = 0; i < chars.length; i++) {
+          var ch = chars[i];
+          if (VOWELS[ch]) { out += VOWELS[ch]; continue; }
+          if (CONS[ch]) {
+            var base = CONS[ch];
+            var j = i + 1;
+            if (chars[j] === "়") { /* nukta: ড় ঢ় য় */
+              if (ch === "ড") base = "R";
+              else if (ch === "ঢ") base = "RH";
+              else if (ch === "য") base = "Y";
+              j++;
+            }
+            var nxt = chars[j];
+            if (nxt === "্") { out += base; i = j; continue; }
+            if (MATRAS[nxt]) { out += base + MATRAS[nxt]; i = j; continue; }
+            /* inherent vowel, dropped at word end */
+            var rest = chars.slice(j).join("").replace(/[ঁংঃ]/g, "");
+            out += base + (rest ? "A" : "");
+            i = j - 1;
+            continue;
+          }
+          if (MATRAS[ch]) { out += MATRAS[ch]; continue; }
+          if (ch === "ং") { out += "NG"; continue; }
+          if (ch === "ঃ") { out += "H"; continue; }
+          if (ch === "ঁ" || ch === "্" || ch === "়") { continue; }
+          if (BN_DIGITS.indexOf(ch) >= 0) { out += String(BN_DIGITS.indexOf(ch)); continue; }
+          out += ch.toUpperCase();
+        }
+        return out;
+      }
+      function transliterate(bn) {
+        if (!bn) return "";
+        return String(bn).trim().split(/\s+/).map(translitWord).join(" ")
+          .replace(/\s+/g, " ").trim().toUpperCase();
+      }
+
+      /* ================= OCR text parsing ================= */
+      var BN = "\\u0980-\\u09FF";
+      var EN_STOP = ["BANGLADESH","GOVERNMENT","PEOPLE","REPUBLIC","NATIONAL","IDENTITY","CARD","BIRTH",
+        "REGISTRATION","CERTIFICATE","DATE OF BIRTH","FATHER","MOTHER","ADDRESS","BLOOD","GROUP",
+        "SIGNATURE","REGISTRAR","UNION","UPAZILA","DISTRICT","DIVISION","MALE","FEMALE","RELIGION","NID","DATE",
+        "OCCUPATION","PERMANENT","PRESENT","VILLAGE","POST","OFFICE","WARD","CITY","CORPORATION"];
+      var BN_STOP = ["সরকার","গণপ্রজাতন্ত্রী","জাতীয় পরিচয়","জন্ম নিবন্ধন সনদ","ঠিকানা","রক্তের","জন্ম তারিখ",
+        "জন্মস্থান","লিঙ্গ","ধর্ম","পেশা","ওয়ার্ড","উপজেলা","জেলা","বিভাগ","সিটি কর্পোরেশন","পৌরসভা",
+        "ইউনিয়ন","রেজিস্ট্রার","স্বাক্ষর","তারিখ","নম্বর","নিবন্ধন","পরিচয়পত্র","প্রজাতন্ত্রী","বাংলাদেশ"];
+
+      function cleanBn(v) {
+        if (!v) return "";
+        v = v.replace(/[A-Za-z0-9]+/g, " ").replace(/[:\-–—|/\\]+/g, " ");
+        v = v.replace(/\s+/g, " ").trim();
+        /* cut anything after a stop word */
+        for (var i = 0; i < BN_STOP.length; i++) {
+          var idx = v.indexOf(BN_STOP[i]);
+          if (idx > 0) v = v.slice(0, idx).trim();
+        }
+        return v;
+      }
+      function cleanEn(v) {
+        if (!v) return "";
+        v = v.toUpperCase().replace(/[^A-Z .'-]/g, " ").replace(/\s+/g, " ").trim();
+        v = v.replace(/^(NAME|FATHER|MOTHER|OF|THE)\s+/, "").trim();
+        return v;
+      }
+      function isEnStop(line) {
+        var up = line.toUpperCase();
+        for (var i = 0; i < EN_STOP.length; i++) if (up.indexOf(EN_STOP[i]) >= 0) return true;
+        return false;
+      }
+      function isBnStop(line) {
+        for (var i = 0; i < BN_STOP.length; i++) if (line.indexOf(BN_STOP[i]) >= 0) return true;
+        return false;
+      }
+
+      function parseOcr(text) {
+        var f = { nameBn:"", nameEn:"", dob:"", idNo:"", fatherBn:"", fatherEn:"", motherBn:"", motherEn:"" };
+        var type = "";
+        if (/জন্ম\s*নিবন্ধন|birth\s*registration/i.test(text)) type = "জন্ম নিবন্ধন";
+        else if (/জাতীয়\s*পরিচয়|national\s*id|nid/i.test(text)) type = "এনআইডি কার্ড";
+
+        var lines = text.split(/\r?\n/).map(function (l) { return l.trim(); })
+          .filter(function (l) { return l.length > 1; });
+        var norm = bnToEnDigits(text);
+
+        /* ---- date of birth ---- */
+        var m = norm.match(/\b(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})\b/);
+        if (m) {
+          f.dob = ("0" + m[1]).slice(-2) + "/" + ("0" + m[2]).slice(-2) + "/" + m[3];
+        } else {
+          var months = { jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12 };
+          var m2 = norm.match(/\b(\d{1,2})\s+(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+(\d{4})\b/i);
+          if (m2) {
+            f.dob = ("0" + m2[1]).slice(-2) + "/" + ("0" + months[m2[2].toLowerCase()]).slice(-2) + "/" + m2[3];
+          } else {
+            var bnMonths = ["জানুয়ারি","ফেব্রুয়ারি","মার্চ","এপ্রিল","মে","জুন","জুলাই","আগস্ট","সেপ্টেম্বর","অক্টোবর","নভেম্বর","ডিসেম্বর"];
+            var m3 = norm.match(new RegExp("(\\d{1,2})\\s+(" + bnMonths.join("|") + ")\\s+(\\d{4})"));
+            if (m3) {
+              f.dob = ("0" + m3[1]).slice(-2) + "/" + ("0" + (bnMonths.indexOf(m3[2]) + 1)).slice(-2) + "/" + m3[3];
+            } else {
+              var m4 = norm.match(/(?:জন্ম|birth|dob)[^\d]{0,25}((?:19|20)\d{2})/i);
+              if (m4) f.dob = m4[1];
+            }
+          }
+        }
+
+        /* ---- ID / registration number ---- */
+        var candidates = [];
+        lines.forEach(function (line) {
+          var l = bnToEnDigits(line).replace(/(\d)[\s\-](?=\d)/g, "$1");
+          var groups = l.match(/\d{10,17}/g) || [];
+          groups.forEach(function (g) {
+            var labelled = /নম্বর|নং|no\.?|nid|id|registration/i.test(line);
+            candidates.push({ num: g, score: (labelled ? 100 : 0) + (g.length === 17 ? 30 : g.length === 13 ? 20 : g.length === 10 ? 10 : 0) });
+          });
+        });
+        candidates.sort(function (a, b) { return b.score - a.score; });
+        if (candidates.length) f.idNo = candidates[0].num;
+        if (!type && f.idNo) type = f.idNo.length === 17 ? "জন্ম নিবন্ধন" : "এনআইডি কার্ড";
+
+        /* ---- labelled names ---- */
+        var labelRules = [
+          { key: "fatherEn", re: /father(?:'s)?\s*name\s*[:\-]?\s*([A-Za-z][A-Za-z .'-]{2,})/i, en: true },
+          { key: "motherEn", re: /mother(?:'s)?\s*name\s*[:\-]?\s*([A-Za-z][A-Za-z .'-]{2,})/i, en: true },
+          { key: "fatherBn", re: new RegExp("পিতা(?:র\\s*নাম)?\\s*[:ঃ\\-]?\\s*([" + BN + "][" + BN + " .]{2,})") },
+          { key: "motherBn", re: new RegExp("মাতা(?:র\\s*নাম)?\\s*[:ঃ\\-]?\\s*([" + BN + "][" + BN + " .]{2,})") },
+          { key: "nameEn",   re: /(?:^|\b)name\s*[:\-]\s*([A-Za-z][A-Za-z .'-]{2,})/i, en: true },
+          { key: "nameBn",   re: new RegExp("(?:^|\\s)নাম\\s*[:ঃ]\\s*([" + BN + "][" + BN + " .]{2,})") }
+        ];
+        lines.forEach(function (line, idx) {
+          labelRules.forEach(function (rule) {
+            if (f[rule.key]) return;
+            var mm = line.match(rule.re);
+            if (mm && mm[1]) {
+              var val = rule.en ? cleanEn(mm[1]) : cleanBn(mm[1]);
+              if (val && !(rule.en && isEnStop(val)) && !(!rule.en && isBnStop(val))) f[rule.key] = val;
+            }
+          });
+          /* label alone on a line -> value on the next line */
+          var bare = [
+            { key: "fatherBn", test: /^পিতা(র\s*নাম)?\s*[:ঃ]?\s*$/ },
+            { key: "motherBn", test: /^মাতা(র\s*নাম)?\s*[:ঃ]?\s*$/ },
+            { key: "nameBn",   test: /^নাম\s*[:ঃ]?\s*$/ },
+            { key: "fatherEn", test: /^father(?:'s)?\s*name\s*[:\-]?\s*$/i, en: true },
+            { key: "motherEn", test: /^mother(?:'s)?\s*name\s*[:\-]?\s*$/i, en: true },
+            { key: "nameEn",   test: /^name\s*[:\-]?\s*$/i, en: true }
+          ];
+          bare.forEach(function (b) {
+            if (f[b.key] || !b.test.test(line)) return;
+            for (var k = idx + 1; k < Math.min(idx + 3, lines.length); k++) {
+              var val = b.en ? cleanEn(lines[k]) : cleanBn(lines[k]);
+              var ok = b.en ? /^[A-Z][A-Z .'-]{2,}$/.test(val) && !isEnStop(val)
+                            : new RegExp("[" + BN + "]").test(val) && !isBnStop(lines[k]);
+              if (ok) { f[b.key] = val; break; }
+            }
+          });
+        });
+
+        /* ---- unlabelled lines, in document order ---- */
+        var bnQueue = [], enQueue = [];
+        lines.forEach(function (line) {
+          if (/পিতা|মাতা|নাম\s*[:ঃ]|father|mother|name\s*[:\-]/i.test(line)) return;
+          if (/\d/.test(bnToEnDigits(line))) return;
+          if (new RegExp("[" + BN + "]").test(line) && !isBnStop(line)) {
+            var bv = cleanBn(line);
+            if (bv && bv.split(" ").length <= 6 && bv.length >= 3) bnQueue.push(bv);
+          }
+          var up = line.toUpperCase().replace(/[^A-Z .'-]/g, " ").replace(/\s+/g, " ").trim();
+          if (/^[A-Z][A-Z .'-]{4,}$/.test(up) && up.split(" ").length >= 2 && !isEnStop(up)) {
+            enQueue.push(up);
+          }
+        });
+        ["nameBn", "fatherBn", "motherBn"].forEach(function (key) {
+          if (!f[key] && bnQueue.length) f[key] = bnQueue.shift();
+        });
+        ["nameEn", "fatherEn", "motherEn"].forEach(function (key) {
+          if (!f[key] && enQueue.length) f[key] = enQueue.shift();
+        });
+
+        /* ---- English from Bengali when missing ---- */
+        [["nameBn","nameEn"],["fatherBn","fatherEn"],["motherBn","motherEn"]].forEach(function (pair) {
+          if (!f[pair[1]] && f[pair[0]]) f[pair[1]] = transliterate(f[pair[0]]);
+        });
+
+        return { fields: f, type: type };
+      }
+
+      /* ================= entries / rendering ================= */
+      function blankFields() {
+        var o = {}; FIELDS.forEach(function (fd) { o[fd.key] = ""; }); return o;
+      }
+      function addEntry(file) {
+        var e = {
+          id: nextId++, file: file || null,
+          imgUrl: file ? URL.createObjectURL(file) : "",
+          fileName: file ? file.name : "",
+          type: "", status: file ? "waiting" : "manual",
+          statusMsg: file ? "স্ক্যানের অপেক্ষায়…" : "",
+          progress: 0, fields: blankFields(), raw: "", error: ""
+        };
+        entries.push(e);
+        render();
+        return e;
+      }
+      function findEntry(id) {
+        for (var i = 0; i < entries.length; i++) if (entries[i].id === id) return entries[i];
+        return null;
+      }
+
+      var copyIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+      var checkIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
+      var swapIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m17 3 4 4-4 4"/><path d="M21 7H9"/><path d="m7 21-4-4 4-4"/><path d="M3 17h12"/></svg>';
+
+      function render() {
+        toolbarEl.classList.toggle("show", entries.length > 0);
+        countEl.textContent = entries.length ? "মোট " + toBnNum(entries.length) + "টি নথি" : "";
+        cardsEl.innerHTML = entries.map(function (e, idx) {
+          var who = e.fields.nameBn || e.fields.nameEn || ("নথি " + toBnNum(idx + 1));
+          var badge = e.type
+            ? '<span class="badge">' + esc(e.type) + "</span>"
+            : (e.status === "done" || e.status === "manual"
+                ? '<span class="badge unknown">ধরন বোঝা যায়নি</span>' : "");
+          var thumb = e.imgUrl
+            ? '<img class="thumb" src="' + e.imgUrl + '" alt="আপলোড করা নথির ছবি" />'
+            : '<div class="thumb thumb-empty"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M13 9h5M13 13h5M5 16h6"/></svg></div>';
+
+          var statusHtml = "";
+          if (e.status === "waiting" || e.status === "scanning") {
+            statusHtml = '<div class="status show"><div class="msg">' + esc(e.statusMsg) + '</div>' +
+              '<div class="bar"><i style="width:' + Math.round(e.progress * 100) + '%"></i></div></div>';
+          } else if (e.error) {
+            statusHtml = '<div class="status show"><div class="msg err">' + esc(e.error) + "</div></div>";
+          }
+
+          var fieldsHtml = FIELDS.map(function (fd) {
+            var val = e.fields[fd.key] || "";
+            var inputId = "f-" + e.id + "-" + fd.key;
+            var translitBtn = fd.from
+              ? '<button type="button" class="translit" data-action="translit" data-id="' + e.id + '" data-key="' + fd.key + '">' + swapIcon + "বাংলা থেকে ইংরেজিতে লিখুন</button>"
+              : "";
+            return '<div class="field">' +
+              '<label for="' + inputId + '">' + esc(fd.label) + "</label>" +
+              '<div class="field-row">' +
+                '<input id="' + inputId + '" class="' + (fd.mono ? "mono " : "") + (val ? "" : "empty") + '" ' +
+                  'data-id="' + e.id + '" data-key="' + fd.key + '" value="' + esc(val) + '" ' +
+                  'placeholder="' + esc(fd.placeholder) + '" autocomplete="off" />' +
+                '<button type="button" class="copy-btn" data-action="copy" data-id="' + e.id + '" data-key="' + fd.key + '" aria-label="' + esc(fd.label) + ' কপি করুন">' + copyIcon + "কপি</button>" +
+              "</div>" + translitBtn + "</div>";
+          }).join("");
+
+          var rawHtml = e.raw
+            ? '<details class="raw"><summary>ছবি থেকে পড়া পুরো লেখা দেখুন</summary><pre>' + esc(e.raw) + "</pre></details>"
+            : "";
+
+          return '<article class="card" data-card="' + e.id + '">' +
+            '<div class="card-head">' + thumb +
+              '<div class="card-title"><div class="who">' + esc(who) + "</div>" +
+              (e.fileName ? '<div class="file">' + esc(e.fileName) + "</div>" : "") + badge + "</div>" +
+              '<div class="head-actions">' +
+                (e.file ? '<button type="button" class="mini-btn" data-action="rescan" data-id="' + e.id + '">আবার স্ক্যান</button>' : "") +
+                '<button type="button" class="mini-btn copy-all" data-action="copy-person" data-id="' + e.id + '">' + copyIcon + "সব কপি</button>" +
+                '<button type="button" class="mini-btn danger" data-action="remove" data-id="' + e.id + '">মুছুন</button>' +
+              "</div>" +
+            "</div>" + statusHtml +
+            '<div class="fields">' + fieldsHtml + "</div>" + rawHtml +
+          "</article>";
+        }).join("");
+      }
+
+      /* update one card's status without losing typed text / focus */
+      function updateStatus(e) {
+        var card = cardsEl.querySelector('[data-card="' + e.id + '"]');
+        if (!card) { render(); return; }
+        var old = card.querySelector(".status");
+        var html = "";
+        if (e.status === "waiting" || e.status === "scanning") {
+          html = '<div class="msg">' + esc(e.statusMsg) + '</div><div class="bar"><i style="width:' + Math.round(e.progress * 100) + '%"></i></div>';
+        } else if (e.error) {
+          html = '<div class="msg err">' + esc(e.error) + "</div>";
+        }
+        if (!html) { if (old) old.remove(); return; }
+        if (!old) {
+          old = document.createElement("div");
+          old.className = "status show";
+          card.insertBefore(old, card.querySelector(".fields"));
+        }
+        old.innerHTML = html;
+      }
+
+      /* ================= OCR ================= */
+      function getWorker(onProgress) {
+        if (!workerPromise) {
+          if (typeof Tesseract === "undefined") {
+            return Promise.reject(new Error("no-ocr"));
+          }
+          workerPromise = Tesseract.createWorker("ben+eng", 1, {
+            logger: function (m) {
+              if (m.status === "recognizing text" && currentEntry) {
+                currentEntry.progress = m.progress || 0;
+                currentEntry.statusMsg = "স্ক্যান হচ্ছে… " + toBnNum(Math.round((m.progress || 0) * 100)) + "%";
+                updateStatus(currentEntry);
+              }
+            }
+          });
+        }
+        return workerPromise;
+      }
+      var currentEntry = null;
+
+      function preprocess(file) {
+        return new Promise(function (resolve) {
+          var url = URL.createObjectURL(file);
+          var img = new Image();
+          img.onload = function () {
+            try {
+              var scale = 1;
+              if (img.naturalWidth < 1500) scale = Math.min(2, 1800 / img.naturalWidth);
+              else if (img.naturalWidth > 2400) scale = 2400 / img.naturalWidth;
+              var canvas = document.createElement("canvas");
+              canvas.width = Math.round(img.naturalWidth * scale);
+              canvas.height = Math.round(img.naturalHeight * scale);
+              var ctx = canvas.getContext("2d");
+              ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+              var data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+              var px = data.data;
+              for (var i = 0; i < px.length; i += 4) {
+                var g = 0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2];
+                g = Math.max(0, Math.min(255, (g - 128) * 1.25 + 128));
+                px[i] = px[i + 1] = px[i + 2] = g;
+              }
+              ctx.putImageData(data, 0, 0);
+              URL.revokeObjectURL(url);
+              resolve(canvas);
+            } catch (err) { URL.revokeObjectURL(url); resolve(file); }
+          };
+          img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+          img.src = url;
+        });
+      }
+
+      function queueScan(entry) {
+        entry.status = "waiting";
+        entry.error = "";
+        entry.progress = 0;
+        entry.statusMsg = "স্ক্যানের অপেক্ষায়…";
+        ocrQueue.push(entry);
+        updateStatus(entry);
+        runQueue();
+      }
+      function runQueue() {
+        if (ocrBusy || !ocrQueue.length) return;
+        ocrBusy = true;
+        var entry = ocrQueue.shift();
+        currentEntry = entry;
+        entry.status = "scanning";
+        entry.statusMsg = "স্ক্যান শুরু হচ্ছে… প্রথমবার একটু সময় লাগতে পারে";
+        updateStatus(entry);
+
+        getWorker()
+          .then(function (worker) {
+            return preprocess(entry.file).then(function (image) {
+              return worker.recognize(image);
+            });
+          })
+          .then(function (result) {
+            var text = (result && result.data && result.data.text) || "";
+            entry.raw = text.trim();
+            var parsed = parseOcr(text);
+            /* keep anything the user already typed by hand */
+            FIELDS.forEach(function (fd) {
+              if (!entry.fields[fd.key] && parsed.fields[fd.key]) entry.fields[fd.key] = parsed.fields[fd.key];
+            });
+            if (parsed.type) entry.type = parsed.type;
+            entry.status = "done";
+            entry.progress = 1;
+            var filled = FIELDS.filter(function (fd) { return entry.fields[fd.key]; }).length;
+            if (filled === 0) {
+              entry.error = "ছবি থেকে তথ্য পড়া যায়নি। আরও স্পষ্ট, সোজা ছবি দিয়ে আবার স্ক্যান করুন — অথবা নিচের ঘরে হাতে লিখুন।";
+            }
+            render();
+            toast(filled ? "স্ক্যান শেষ — তথ্য সাজানো হয়েছে" : "স্ক্যান শেষ, তবে তথ্য পাওয়া যায়নি");
+          })
+          .catch(function () {
+            entry.status = "error";
+            entry.error = "স্ক্যান করা যায়নি (ইন্টারনেট সংযোগ লাগতে পারে)। নিচের ঘরে হাতে তথ্য লিখতে পারবেন, ইংরেজি রূপান্তর ও কপি কাজ করবে।";
+            workerPromise = null;
+            render();
+          })
+          .then(function () {
+            ocrBusy = false;
+            currentEntry = null;
+            runQueue();
+          });
+      }
+
+      function handleFiles(fileList) {
+        var files = Array.prototype.slice.call(fileList || []).filter(function (f) {
+          return /^image\//.test(f.type);
+        });
+        if (!files.length) { toast("ছবি পাওয়া যায়নি — আবার চেষ্টা করুন"); return; }
+        var first = null;
+        files.forEach(function (file) {
+          var e = addEntry(file);
+          if (!first) first = e;
+          queueScan(e);
+        });
+        toast(toBnNum(files.length) + "টি ছবি যোগ হয়েছে, স্ক্যান চলছে…");
+        var card = cardsEl.querySelector('[data-card="' + first.id + '"]');
+        if (card) card.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      /* ================= export ================= */
+      function personText(e) {
+        return FIELDS.map(function (fd) {
+          return fd.label + ": " + (e.fields[fd.key] || "");
+        }).join("\n");
+      }
+      function allText() {
+        return entries.map(function (e, i) {
+          return "—— নথি " + toBnNum(i + 1) + (e.type ? " (" + e.type + ")" : "") + " ——\n" + personText(e);
+        }).join("\n\n");
+      }
+      function download(name, content, type) {
+        var blob = new Blob([content], { type: type });
+        var a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      }
+      function csvCell(v) { return '"' + String(v || "").replace(/"/g, '""') + '"'; }
+
+      /* ================= events ================= */
+      var fileInput = document.getElementById("fileInput");
+      var cameraInput = document.getElementById("cameraInput");
+      document.getElementById("pickBtn").addEventListener("click", function () { fileInput.click(); });
+      document.getElementById("cameraBtn").addEventListener("click", function () { cameraInput.click(); });
+      fileInput.addEventListener("change", function () { handleFiles(fileInput.files); fileInput.value = ""; });
+      cameraInput.addEventListener("change", function () { handleFiles(cameraInput.files); cameraInput.value = ""; });
+
+      var dropzone = document.getElementById("dropzone");
+      ["dragenter", "dragover"].forEach(function (ev) {
+        dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.add("drag"); });
+      });
+      ["dragleave", "drop"].forEach(function (ev) {
+        dropzone.addEventListener(ev, function (e) { e.preventDefault(); dropzone.classList.remove("drag"); });
+      });
+      dropzone.addEventListener("drop", function (e) {
+        if (e.dataTransfer) handleFiles(e.dataTransfer.files);
+      });
+      document.addEventListener("paste", function (e) {
+        if (e.clipboardData && e.clipboardData.files && e.clipboardData.files.length) {
+          handleFiles(e.clipboardData.files);
+        }
+      });
+
+      document.getElementById("manualBtn").addEventListener("click", function () {
+        var e = addEntry(null);
+        var input = cardsEl.querySelector('[data-card="' + e.id + '"] input');
+        if (input) { input.scrollIntoView({ behavior: "smooth", block: "center" }); input.focus({ preventScroll: true }); }
+      });
+
+      cardsEl.addEventListener("input", function (ev) {
+        var input = ev.target.closest("input[data-key]");
+        if (!input) return;
+        var entry = findEntry(Number(input.getAttribute("data-id")));
+        if (!entry) return;
+        entry.fields[input.getAttribute("data-key")] = input.value;
+        input.classList.toggle("empty", !input.value);
+      });
+      cardsEl.addEventListener("focusout", function (ev) {
+        var input = ev.target.closest("input[data-key]");
+        if (!input) return;
+        var entry = findEntry(Number(input.getAttribute("data-id")));
+        if (!entry) return;
+        /* Bengali typed, English still empty -> fill English automatically */
+        var pair = { nameBn: "nameEn", fatherBn: "fatherEn", motherBn: "motherEn" }[input.getAttribute("data-key")];
+        if (pair && input.value.trim() && !entry.fields[pair]) {
+          entry.fields[pair] = transliterate(input.value);
+          var enInput = cardsEl.querySelector('[data-card="' + entry.id + '"] input[data-key="' + pair + '"]');
+          if (enInput) { enInput.value = entry.fields[pair]; enInput.classList.remove("empty"); }
+        }
+        /* refresh the card title */
+        var who = entry.fields.nameBn || entry.fields.nameEn;
+        var whoEl = cardsEl.querySelector('[data-card="' + entry.id + '"] .who');
+        if (who && whoEl) whoEl.textContent = who;
+      });
+
+      cardsEl.addEventListener("click", function (ev) {
+        var btn = ev.target.closest("[data-action]");
+        if (!btn) return;
+        var entry = findEntry(Number(btn.getAttribute("data-id")));
+        if (!entry) return;
+        var action = btn.getAttribute("data-action");
+        var key = btn.getAttribute("data-key");
+
+        if (action === "copy") {
+          var val = (entry.fields[key] || "").trim();
+          if (!val) { toast("এই ঘরটা খালি — আগে তথ্য লিখুন"); return; }
+          copyText(val, "কপি হয়েছে: " + val);
+          btn.classList.add("done");
+          btn.innerHTML = checkIcon + "হয়েছে";
+          setTimeout(function () { btn.classList.remove("done"); btn.innerHTML = copyIcon + "কপি"; }, 1600);
+        } else if (action === "copy-person") {
+          copyText(personText(entry), "এই নথির সব তথ্য কপি হয়েছে");
+        } else if (action === "translit") {
+          var fd = FIELDS.filter(function (x) { return x.key === key; })[0];
+          var bnVal = (entry.fields[fd.from] || "").trim();
+          if (!bnVal) { toast("আগে বাংলায় নামটা লিখুন"); return; }
+          entry.fields[key] = transliterate(bnVal);
+          var input = cardsEl.querySelector('[data-card="' + entry.id + '"] input[data-key="' + key + '"]');
+          if (input) { input.value = entry.fields[key]; input.classList.remove("empty"); }
+          toast("ইংরেজিতে লেখা হয়েছে: " + entry.fields[key]);
+        } else if (action === "rescan") {
+          if (entry.file) queueScan(entry);
+        } else if (action === "remove") {
+          entries = entries.filter(function (x) { return x.id !== entry.id; });
+          ocrQueue = ocrQueue.filter(function (x) { return x.id !== entry.id; });
+          if (entry.imgUrl) URL.revokeObjectURL(entry.imgUrl);
+          render();
+          toast("নথিটি মুছে ফেলা হয়েছে");
+        }
+      });
+
+      document.getElementById("copyAllBtn").addEventListener("click", function () {
+        if (entries.length) copyText(allText(), "সব নথির তথ্য কপি হয়েছে");
+      });
+      document.getElementById("txtBtn").addEventListener("click", function () {
+        if (entries.length) { download("nid-birth-info.txt", allText(), "text/plain;charset=utf-8"); toast("TXT ফাইল ডাউনলোড হচ্ছে"); }
+      });
+      document.getElementById("csvBtn").addEventListener("click", function () {
+        if (!entries.length) return;
+        var head = ["ধরন"].concat(FIELDS.map(function (fd) { return fd.label; }));
+        var rows = entries.map(function (e) {
+          return [e.type].concat(FIELDS.map(function (fd) { return e.fields[fd.key]; })).map(csvCell).join(",");
+        });
+        download("nid-birth-info.csv", "﻿" + head.map(csvCell).join(",") + "\n" + rows.join("\n"), "text/csv;charset=utf-8");
+        toast("CSV ফাইল ডাউনলোড হচ্ছে");
+      });
+      var clearBtn = document.getElementById("clearBtn");
+      var clearArmed = false, clearTimer = null;
+      clearBtn.addEventListener("click", function () {
+        if (!clearArmed) {
+          clearArmed = true;
+          clearBtn.textContent = "নিশ্চিত? আবার চাপুন";
+          clearBtn.classList.add("confirm");
+          clearTimer = setTimeout(function () {
+            clearArmed = false;
+            clearBtn.textContent = "সব মুছুন";
+            clearBtn.classList.remove("confirm");
+          }, 3500);
+          return;
+        }
+        clearTimeout(clearTimer);
+        clearArmed = false;
+        clearBtn.textContent = "সব মুছুন";
+        clearBtn.classList.remove("confirm");
+        entries.forEach(function (e) { if (e.imgUrl) URL.revokeObjectURL(e.imgUrl); });
+        entries = []; ocrQueue = [];
+        render();
+        toast("সব নথি মুছে ফেলা হয়েছে");
+      });
+
+      render();
+    </script>
+  </body>
+</html>
